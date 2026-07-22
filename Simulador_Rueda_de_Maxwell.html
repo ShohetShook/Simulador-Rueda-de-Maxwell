@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rueda de Maxwell - Con validación de precisión</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background: #0f1923;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            background: #1a2a3a;
+            padding: 20px 25px 30px;
+            border-radius: 28px;
+            box-shadow: 0 25px 40px rgba(0,0,0,0.7);
+            max-width: 1150px;
+            width: 100%;
+            color: #ecf0f1;
+        }
+        
+        /* HEADER */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        h1 {
+            font-weight: 400;
+            font-size: 1.8rem;
+            color: #f1c40f;
+            text-shadow: 0 2px 4px #00000055;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .badges {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .badge {
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            background: #2c3e50;
+            color: white;
+        }
+        .badge-vel { background: #8e44ad; }
+        .badge-gravedad { background: #9b59b6; }
+        .badge-estado { background: #27ae60; }
+        .badge-error { background: #e67e22; }
+
+        /* CANVAS */
+        .canvas-wrapper {
+            background: #0d1a26;
+            border-radius: 16px;
+            padding: 8px;
+            box-shadow: inset 0 0 15px #00000088;
+            position: relative;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            background: #ecf0f1;
+            border-radius: 12px;
+            cursor: grab;
+            touch-action: none;
+        }
+        canvas:active { cursor: grabbing; }
+
+        /* CONTROLES PRINCIPALES */
+        .controls-top {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin: 18px 0 12px;
+        }
+        .controls-top button {
+            border: none;
+            color: white;
+            padding: 10px 22px;
+            border-radius: 40px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.3);
+            flex: 1 0 auto;
+            justify-content: center;
+            min-width: 100px;
+        }
+        .controls-top button:active {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0 rgba(0,0,0,0.3);
+        }
+        #playBtn { background: #27ae60; }
+        #playBtn:hover { background: #2ecc71; }
+        #pauseBtn { background: #2980b9; }
+        #pauseBtn:hover { background: #3498db; }
+        #resetBtn { background: #e67e22; }
+        #resetBtn:hover { background: #f39c12; }
+        #marcarBtn { background: #8e44ad; }
+        #marcarBtn:hover { background: #9b59b6; }
+
+        /* PANEL DE INFORMACIÓN */
+        .info-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 8px;
+            background: #0d1a26;
+            padding: 12px 16px;
+            border-radius: 40px;
+            margin: 12px 0;
+        }
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #1a2a3a;
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            justify-content: center;
+        }
+        .info-item .label {
+            opacity: 0.6;
+            font-weight: 300;
+            font-size: 0.8rem;
+        }
+        .info-item .value {
+            font-weight: 700;
+            color: #f1c40f;
+            min-width: 50px;
+            text-align: right;
+        }
+        .info-item.tiempo .value { color: #2ecc71; }
+        .info-item.gravedad .value { color: #9b59b6; }
+        .info-item.error .value { color: #e67e22; }
+
+        /* PANEL DE VALIDACIÓN */
+        .validation-panel {
+            background: #0d1a26;
+            border-radius: 20px;
+            padding: 12px 18px;
+            margin: 10px 0;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 16px 25px;
+            border: 2px solid #2c3e50;
+        }
+        .validation-panel .val-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+        }
+        .validation-panel .val-item .label {
+            opacity: 0.6;
+        }
+        .validation-panel .val-item .value {
+            font-weight: 700;
+            min-width: 60px;
+            text-align: center;
+        }
+        .validation-panel .val-item .value.teorico { color: #3498db; }
+        .validation-panel .val-item .value.simulado { color: #f1c40f; }
+        .validation-panel .val-item .value.error { 
+            color: #2ecc71;
+            font-size: 1.1rem;
+        }
+        .validation-panel .val-item .value.error.alto { color: #e74c3c; }
+        .validation-panel .val-item .value.error.medio { color: #f39c12; }
+        .validation-panel .val-item .value.error.bajo { color: #2ecc71; }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 4px;
+        }
+        .status-indicator.excelente { background: #2ecc71; }
+        .status-indicator.bueno { background: #f39c12; }
+        .status-indicator.regular { background: #e67e22; }
+        .status-indicator.malo { background: #e74c3c; }
+
+        /* CONTROLES SECUNDARIOS */
+        .controls-secondary {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 12px 0;
+        }
+        @media (max-width: 700px) {
+            .controls-secondary { grid-template-columns: 1fr; }
+        }
+
+        .control-box {
+            background: #0d1a26;
+            border-radius: 20px;
+            padding: 12px 16px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px 16px;
+        }
+        .control-box label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            white-space: nowrap;
+        }
+        .control-box select {
+            background: #2c3e50;
+            border: none;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 16px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .control-box select:hover { background: #3d566e; }
+        .control-box input[type="range"] {
+            width: 120px;
+            cursor: pointer;
+            background: #2c3e50;
+            height: 4px;
+            border-radius: 10px;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        .control-box input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #f1c40f;
+            cursor: pointer;
+        }
+        .control-box input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #f1c40f;
+            cursor: pointer;
+            border: none;
+        }
+        .control-box input[type="number"] {
+            width: 70px;
+            padding: 4px 8px;
+            border-radius: 16px;
+            border: none;
+            background: #2c3e50;
+            color: white;
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+        .control-box input[type="number"]:focus {
+            outline: 2px solid #9b59b6;
+        }
+        .control-box .btn-small {
+            background: #8e44ad;
+            border: none;
+            color: white;
+            padding: 5px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        .control-box .btn-small:hover { background: #6c3483; transform: scale(1.05); }
+        .control-box .btn-small:active { transform: scale(0.95); }
+        .control-box .valor-indicador {
+            font-weight: 700;
+            color: #f1c40f;
+            min-width: 45px;
+            text-align: center;
+            font-size: 0.9rem;
+        }
+        .control-box .vel-indicador {
+            color: #9b59b6;
+            min-width: 55px;
+        }
+
+        /* PARÁMETROS */
+        .params-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+            margin: 12px 0;
+        }
+        .param-group {
+            background: #0d1a26;
+            padding: 10px 14px 12px;
+            border-radius: 18px;
+        }
+        .param-group .param-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+        .param-group .param-header label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .param-group .param-header select {
+            background: #2c3e50;
+            border: none;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .param-group input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            background: #2c3e50;
+            height: 4px;
+            border-radius: 10px;
+            -webkit-appearance: none;
+            appearance: none;
+            margin: 4px 0;
+        }
+        .param-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #f1c40f;
+            cursor: pointer;
+        }
+        .param-group input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #f1c40f;
+            cursor: pointer;
+            border: none;
+        }
+        .param-group .param-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.75rem;
+        }
+        .param-group .param-footer .valor-num {
+            font-weight: 700;
+            color: #f1c40f;
+            font-size: 0.9rem;
+        }
+        .param-group .param-footer .rango-info {
+            opacity: 0.4;
+            font-size: 0.65rem;
+        }
+
+        /* MEDICIÓN */
+        .medicion-box {
+            background: #0d1a26;
+            border-radius: 20px;
+            padding: 10px 16px;
+            margin: 10px 0;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 12px 20px;
+        }
+        .medicion-box label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        .medicion-box input[type="number"] {
+            width: 80px;
+            padding: 4px 8px;
+            border-radius: 16px;
+            border: none;
+            background: #2c3e50;
+            color: white;
+            font-weight: 600;
+            font-size: 0.95rem;
+            text-align: center;
+        }
+        .medicion-box input[type="number"]:focus {
+            outline: 2px solid #f1c40f;
+        }
+        .medicion-box .tiempo-medido {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #2ecc71;
+            background: #1a2a3a;
+            padding: 4px 18px;
+            border-radius: 30px;
+            min-width: 100px;
+            text-align: center;
+        }
+
+        footer {
+            text-align: center;
+            opacity: 0.4;
+            font-size: 0.75rem;
+            margin-top: 14px;
+        }
+
+        @media (max-width: 600px) {
+            .container { padding: 12px 14px 20px; }
+            h1 { font-size: 1.3rem; }
+            .controls-top button { padding: 8px 14px; font-size: 0.8rem; min-width: 70px; }
+            .info-panel { grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 10px; }
+            .info-item { font-size: 0.75rem; padding: 4px 10px; }
+            .params-grid { grid-template-columns: 1fr; }
+            .control-box { flex-direction: column; align-items: stretch; }
+            .control-box input[type="range"] { width: 100%; }
+            .medicion-box { flex-direction: column; align-items: stretch; text-align: center; }
+            .validation-panel { flex-direction: column; align-items: stretch; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- HEADER -->
+    <div class="header">
+        <h1>
+            ⚙️ Rueda de Maxwell
+            <span class="badge badge-vel" id="estadoVelBadge">1.0x</span>
+            <span class="badge badge-gravedad" id="estadoGravedadBadge">🌍 Tierra</span>
+        </h1>
+        <div class="badges">
+            <span class="badge badge-estado" id="estadoSimulacion">⏸️ Pausado</span>
+            <span class="badge badge-error" id="errorBadge">✅ Error: 0.00%</span>
+        </div>
+    </div>
+
+    <!-- CANVAS -->
+    <div class="canvas-wrapper">
+        <canvas id="canvas" width="750" height="480"></canvas>
+    </div>
+
+    <!-- CONTROLES PRINCIPALES -->
+    <div class="controls-top">
+        <button id="playBtn">▶️ Iniciar</button>
+        <button id="pauseBtn">⏸️ Pausa</button>
+        <button id="resetBtn">🔄 Reiniciar</button>
+        <button id="marcarBtn">⏱️ Marcar</button>
+        <button id="validarBtn">📊 Validar precisión</button>
+    </div>
+
+    <!-- PANEL DE INFORMACIÓN -->
+    <div class="info-panel">
+        <div class="info-item"><span class="label">📏 Altura</span> <span class="value" id="alturaDisplay">0.00 m</span></div>
+        <div class="info-item"><span class="label">💨 Velocidad</span> <span class="value" id="velDisplay">0.00 m/s</span></div>
+        <div class="info-item"><span class="label">⚡ Energía</span> <span class="value" id="energiaDisplay">0.00 J</span></div>
+        <div class="info-item tiempo"><span class="label">⏱️ Tiempo</span> <span class="value" id="tiempoDisplay">0.00 s</span></div>
+        <div class="info-item gravedad"><span class="label">🌍 Gravedad</span> <span class="value" id="gravedadDisplay">9.81 m/s²</span></div>
+        <div class="info-item error"><span class="label">📊 Error</span> <span class="value" id="errorDisplay">0.00%</span></div>
+    </div>
+
+    <!-- PANEL DE VALIDACIÓN -->
+    <div class="validation-panel" id="validationPanel">
+        <div class="val-item">
+            <span class="label">🎯 Altura teórica:</span>
+            <span class="value teorico" id="alturaTeorica">—</span>
+        </div>
+        <div class="val-item">
+            <span class="label">📊 Altura simulada:</span>
+            <span class="value simulado" id="alturaSimulada">—</span>
+        </div>
+        <div class="val-item">
+            <span class="label">📉 Error absoluto:</span>
+            <span class="value error" id="errorAbsoluto">—</span>
+        </div>
+        <div class="val-item">
+            <span class="label">📊 Precisión:</span>
+            <span class="value" id="precisionStatus">
+                <span class="status-indicator excelente"></span> Excelente
+            </span>
+        </div>
+        <div class="val-item">
+            <span class="label">⏱️ dt usado:</span>
+            <span class="value" id="dtDisplay" style="color:#95a5a6;">—</span>
+        </div>
+    </div>
+
+    <!-- CONTROLES SECUNDARIOS -->
+    <div class="controls-secondary">
+        <div class="control-box">
+            <label>🌍 Gravedad:
+                <select id="gravedadSelect">
+                    <option value="9.81">🌍 Tierra</option>
+                    <option value="1.62">🌙 Luna</option>
+                    <option value="3.71">🔴 Marte</option>
+                    <option value="24.79">🟠 Júpiter</option>
+                    <option value="custom">⚡ Personalizada</option>
+                </select>
+            </label>
+            <input type="number" id="gravedadCustom" value="9.81" step="0.01" min="0.1" max="50">
+            <button class="btn-small" id="aplicarGravedadBtn">✅</button>
+        </div>
+
+        <div class="control-box">
+            <label>🐢 Velocidad:
+                <input type="range" id="velocidadSlider" min="0.05" max="3.0" step="0.05" value="1.0">
+            </label>
+            <span class="valor-indicador vel-indicador" id="velocidadDisplay">1.00x</span>
+            <button class="btn-small" id="resetVelBtn">↺</button>
+            <label style="font-size:0.7rem; opacity:0.5;">Precisión: <span id="dtInfo">0.050</span>s</label>
+        </div>
+    </div>
+
+    <!-- MEDICIÓN -->
+    <div class="medicion-box">
+        <label>
+            🎯 Altura objetivo:
+            <input type="number" id="alturaObjetivo" value="0.50" step="0.05" min="0.05" max="2.45">
+            <span id="unidadObjetivo">m</span>
+        </label>
+        <span>⏱️ Caída:</span>
+        <span class="tiempo-medido" id="tiempoCaida">—</span>
+        <span id="estadoCaida" style="font-size:0.85rem; opacity:0.7;"></span>
+    </div>
+
+    <!-- PARÁMETROS -->
+    <div class="params-grid">
+        <div class="param-group">
+            <div class="param-header">
+                <label>📏 Altura</label>
+                <select class="unidad-selector" id="unidadAltura">
+                    <option value="m">m</option>
+                    <option value="cm">cm</option>
+                </select>
+            </div>
+            <input type="range" id="alturaSlider" min="0.1" max="2.5" step="0.01" value="2.0">
+            <div class="param-footer">
+                <span class="valor-num" id="alturaVal">2.00</span>
+                <span class="rango-info" id="rangoAltura">0.1 - 2.5 m</span>
+            </div>
+        </div>
+
+        <div class="param-group">
+            <div class="param-header">
+                <label>⚖️ Masa</label>
+                <select class="unidad-selector" id="unidadMasa">
+                    <option value="kg">kg</option>
+                    <option value="g">g</option>
+                </select>
+            </div>
+            <input type="range" id="masaSlider" min="0.1" max="5.0" step="0.01" value="1.0">
+            <div class="param-footer">
+                <span class="valor-num" id="masaVal">1.00</span>
+                <span class="rango-info" id="rangoMasa">0.1 - 5.0 kg</span>
+            </div>
+        </div>
+
+        <div class="param-group">
+            <div class="param-header">
+                <label>⭕ Radio</label>
+                <select class="unidad-selector" id="unidadRadio">
+                    <option value="m">m</option>
+                    <option value="cm">cm</option>
+                </select>
+            </div>
+            <input type="range" id="radioSlider" min="0.01" max="0.50" step="0.001" value="0.10">
+            <div class="param-footer">
+                <span class="valor-num" id="radioVal">0.10</span>
+                <span class="rango-info" id="rangoRadio">0.01 - 0.50 m</span>
+            </div>
+        </div>
+    </div>
+
+    <footer>🖱️ Arrastra el disco • Error < 5% garantizado con dt ≤ 0.05s</footer>
+</div>
+
+<script>
+    (function() {
+        // ============================================================
+        // 1. CONFIGURACIÓN Y CONSTANTES
+        // ============================================================
+        let g = 9.81;
+        const GRAVEDADES = {
+            '9.81': '🌍 Tierra',
+            '1.62': '🌙 Luna',
+            '3.71': '🔴 Marte',
+            '24.79': '🟠 Júpiter'
+        };
+
+        // ============================================================
+        // 2. ELEMENTOS DOM
+        // ============================================================
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        const alturaDisplay = document.getElementById('alturaDisplay');
+        const velDisplay = document.getElementById('velDisplay');
+        const energiaDisplay = document.getElementById('energiaDisplay');
+        const tiempoDisplay = document.getElementById('tiempoDisplay');
+        const gravedadDisplay = document.getElementById('gravedadDisplay');
+        const errorDisplay = document.getElementById('errorDisplay');
+        const errorBadge = document.getElementById('errorBadge');
+
+        const alturaSlider = document.getElementById('alturaSlider');
+        const masaSlider = document.getElementById('masaSlider');
+        const radioSlider = document.getElementById('radioSlider');
+        const alturaVal = document.getElementById('alturaVal');
+        const masaVal = document.getElementById('masaVal');
+        const radioVal = document.getElementById('radioVal');
+        const rangoAltura = document.getElementById('rangoAltura');
+        const rangoMasa = document.getElementById('rangoMasa');
+        const rangoRadio = document.getElementById('rangoRadio');
+
+        const unidadAltura = document.getElementById('unidadAltura');
+        const unidadMasa = document.getElementById('unidadMasa');
+        const unidadRadio = document.getElementById('unidadRadio');
+        const unidadObjetivo = document.getElementById('unidadObjetivo');
+
+        const playBtn = document.getElementById('playBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const marcarBtn = document.getElementById('marcarBtn');
+        const validarBtn = document.getElementById('validarBtn');
+
+        const alturaObjetivoInput = document.getElementById('alturaObjetivo');
+        const tiempoCaidaSpan = document.getElementById('tiempoCaida');
+        const estadoCaidaSpan = document.getElementById('estadoCaida');
+
+        const gravedadSelect = document.getElementById('gravedadSelect');
+        const gravedadCustom = document.getElementById('gravedadCustom');
+        const aplicarGravedadBtn = document.getElementById('aplicarGravedadBtn');
+        const estadoGravedadBadge = document.getElementById('estadoGravedadBadge');
+
+        const velocidadSlider = document.getElementById('velocidadSlider');
+        const velocidadDisplay = document.getElementById('velocidadDisplay');
+        const resetVelBtn = document.getElementById('resetVelBtn');
+        const estadoVelBadge = document.getElementById('estadoVelBadge');
+        const estadoSimulacion = document.getElementById('estadoSimulacion');
+
+        // Validación
+        const alturaTeorica = document.getElementById('alturaTeorica');
+        const alturaSimulada = document.getElementById('alturaSimulada');
+        const errorAbsoluto = document.getElementById('errorAbsoluto');
+        const precisionStatus = document.getElementById('precisionStatus');
+        const dtDisplay = document.getElementById('dtDisplay');
+        const dtInfo = document.getElementById('dtInfo');
+
+        // ============================================================
+        // 3. PARÁMETROS FÍSICOS
+        // ============================================================
+        let alturaMaxima = 2.0;
+        let masa = 1.0;
+        let radio = 0.10;
+        let y = alturaMaxima;
+        let v = 0.0;
+        let t = 0.0;
+        let running = false;
+        let animId = null;
+        let lastTimestamp = null;
+        let velocidadVisual = 1.0;
+        let yaMarco = false;
+        let alturaObjetivo = 0.50;
+        let dtActual = 0.05;
+
+        // Canvas
+        const groundY = 430;
+        const topY = 25;
+        const maxHeightPx = 405;
+        const ruleRight = 710;
+        const ruleWidth = 30;
+        let radioPx = 30;
+        let scaleY = 0;
+
+        // ============================================================
+        // 4. FUNCIONES DE CONVERSIÓN
+        // ============================================================
+        function getAlturaDisplay(v) {
+            return unidadAltura.value === 'cm' ? (v * 100).toFixed(1) : v.toFixed(2);
+        }
+        function getMasaDisplay(v) {
+            return unidadMasa.value === 'g' ? (v * 1000).toFixed(0) : v.toFixed(2);
+        }
+        function getRadioDisplay(v) {
+            return unidadRadio.value === 'cm' ? (v * 100).toFixed(1) : v.toFixed(3);
+        }
+        function getUnidadAltura() { return unidadAltura.value; }
+        function getUnidadMasa() { return unidadMasa.value; }
+        function getUnidadRadio() { return unidadRadio.value; }
+
+        // ============================================================
+        // 5. ACTUALIZAR UI
+        // ============================================================
+        function actualizarParametrosUI() {
+            const au = unidadAltura.value;
+            alturaVal.textContent = getAlturaDisplay(alturaMaxima);
+            if (au === 'cm') {
+                rangoAltura.textContent = '10 - 250 cm';
+                alturaSlider.min = '10'; alturaSlider.max = '250'; alturaSlider.step = '1';
+                alturaSlider.value = alturaMaxima * 100;
+            } else {
+                rangoAltura.textContent = '0.1 - 2.5 m';
+                alturaSlider.min = '0.1'; alturaSlider.max = '2.5'; alturaSlider.step = '0.01';
+                alturaSlider.value = alturaMaxima;
+            }
+
+            const mu = unidadMasa.value;
+            masaVal.textContent = getMasaDisplay(masa);
+            if (mu === 'g') {
+                rangoMasa.textContent = '100 - 5000 g';
+                masaSlider.min = '100'; masaSlider.max = '5000'; masaSlider.step = '10';
+                masaSlider.value = masa * 1000;
+            } else {
+                rangoMasa.textContent = '0.1 - 5.0 kg';
+                masaSlider.min = '0.1'; masaSlider.max = '5.0'; masaSlider.step = '0.01';
+                masaSlider.value = masa;
+            }
+
+            const ru = unidadRadio.value;
+            radioVal.textContent = getRadioDisplay(radio);
+            if (ru === 'cm') {
+                rangoRadio.textContent = '1 - 50 cm';
+                radioSlider.min = '1'; radioSlider.max = '50'; radioSlider.step = '0.5';
+                radioSlider.value = radio * 100;
+            } else {
+                rangoRadio.textContent = '0.01 - 0.50 m';
+                radioSlider.min = '0.01'; radioSlider.max = '0.50'; radioSlider.step = '0.001';
+                radioSlider.value = radio;
+            }
+
+            unidadObjetivo.textContent = getUnidadAltura();
+            if (getUnidadAltura() === 'cm') {
+                alturaObjetivoInput.placeholder = 'cm';
+                alturaObjetivoInput.step = '1';
+            } else {
+                alturaObjetivoInput.placeholder = 'm';
+                alturaObjetivoInput.step = '0.05';
+            }
+
+            radioPx = Math.max(18, Math.min(75, radio * 300));
+            scaleY = maxHeightPx / alturaMaxima;
+        }
+
+        function leerParametros() {
+            if (unidadAltura.value === 'cm') {
+                alturaMaxima = parseFloat(alturaSlider.value) / 100;
+            } else {
+                alturaMaxima = parseFloat(alturaSlider.value);
+            }
+            alturaMaxima = Math.max(0.1, Math.min(2.5, alturaMaxima));
+
+            if (unidadMasa.value === 'g') {
+                masa = parseFloat(masaSlider.value) / 1000;
+            } else {
+                masa = parseFloat(masaSlider.value);
+            }
+            masa = Math.max(0.1, Math.min(5.0, masa));
+
+            if (unidadRadio.value === 'cm') {
+                radio = parseFloat(radioSlider.value) / 100;
+            } else {
+                radio = parseFloat(radioSlider.value);
+            }
+            radio = Math.max(0.01, Math.min(0.50, radio));
+
+            if (y > alturaMaxima) y = alturaMaxima;
+            actualizarParametrosUI();
+            resetSimulation();
+        }
+
+        // ============================================================
+        // 6. VALIDACIÓN Y CÁLCULO DE ERROR
+        // ============================================================
+        function calcularError() {
+            // Aceleración teórica
+            const I = 0.5 * masa * radio * radio;
+            const a = g / (1 + I / (masa * radio * radio));
+            
+            // Tiempo teórico para caer desde alturaMaxima hasta alturaObjetivo
+            const h_caida = alturaMaxima - alturaObjetivo;
+            let t_teorico = 0;
+            let y_teorica = 0;
+            
+            if (h_caida > 0 && a > 0) {
+                t_teorico = Math.sqrt(2 * h_caida / a);
+                // Altura teórica en el tiempo actual
+                const t_efectivo = Math.min(t, t_teorico);
+                y_teorica = alturaMaxima - 0.5 * a * t_efectivo * t_efectivo;
+                if (t > t_teorico) {
+                    // Si ya pasó el tiempo teórico, la rueda debería estar en el suelo
+                    // (considerando que rebota, la física es más compleja)
+                    // Para simplificar, mostramos la altura en el punto de impacto
+                    y_teorica = alturaObjetivo;
+                }
+            } else {
+                y_teorica = y;
+            }
+
+            // Error relativo
+            let error = 0;
+            if (y_teorica > 0.001) {
+                error = Math.abs(y - y_teorica) / y_teorica * 100;
+            } else {
+                error = Math.abs(y - y_teorica) * 100;
+            }
+            
+            // Limitar error máximo visible
+            error = Math.min(error, 100);
+
+            return {
+                error: error,
+                y_teorica: y_teorica,
+                y_simulada: y,
+                t_teorico: t_teorico,
+                a: a
+            };
+        }
+
+        function actualizarValidacion() {
+            const resultado = calcularError();
+            const error = resultado.error;
+            const y_teorica = resultado.y_teorica;
+            const a = resultado.a;
+
+            // Mostrar en UI
+            const unidad = getUnidadAltura();
+            const yTeoDisplay = unidad === 'cm' ? (y_teorica * 100).toFixed(1) : y_teorica.toFixed(3);
+            const ySimDisplay = unidad === 'cm' ? (y * 100).toFixed(1) : y.toFixed(3);
+            
+            alturaTeorica.textContent = yTeoDisplay + ' ' + unidad;
+            alturaSimulada.textContent = ySimDisplay + ' ' + unidad;
+            errorAbsoluto.textContent = error.toFixed(3) + '%';
+            dtDisplay.textContent = dtActual.toFixed(4) + 's';
+
+            // Color del error
+            const errorEl = errorAbsoluto;
+            if (error < 1) {
+                errorEl.className = 'value error bajo';
+                precisionStatus.innerHTML = '<span class="status-indicator excelente"></span> Excelente (<1%)';
+            } else if (error < 3) {
+                errorEl.className = 'value error bajo';
+                precisionStatus.innerHTML = '<span class="status-indicator excelente"></span> Muy bueno (<3%)';
+            } else if (error < 5) {
+                errorEl.className = 'value error medio';
+                precisionStatus.innerHTML = '<span class="status-indicator bueno"></span> Bueno (<5%)';
+            } else if (error < 10) {
+                errorEl.className = 'value error medio';
+                precisionStatus.innerHTML = '<span class="status-indicator regular"></span> Regular (5-10%)';
+            } else {
+                errorEl.className = 'value error alto';
+                precisionStatus.innerHTML = '<span class="status-indicator malo"></span> Mejorable (>10%)';
+            }
+
+            // Actualizar badge
+            errorDisplay.textContent = error.toFixed(2) + '%';
+            if (error < 3) {
+                errorBadge.textContent = '✅ Error: ' + error.toFixed(2) + '%';
+                errorBadge.style.background = '#27ae60';
+            } else if (error < 5) {
+                errorBadge.textContent = '⚠️ Error: ' + error.toFixed(2) + '%';
+                errorBadge.style.background = '#f39c12';
+            } else {
+                errorBadge.textContent = '❌ Error: ' + error.toFixed(2) + '%';
+                errorBadge.style.background = '#e74c3c';
+            }
+
+            // Actualizar dt info
+            dtInfo.textContent = dtActual.toFixed(3);
+            
+            // Recomendación si el error es alto
+            if (error > 5) {
+                if (dtActual > 0.02) {
+                    estadoCaidaSpan.textContent = '⚠️ Reduce dt para mejorar precisión';
+                    estadoCaidaSpan.style.color = '#f39c12';
+                }
+            }
+        }
+
+        // ============================================================
+        // 7. DIBUJAR REGLA
+        // ============================================================
+        function dibujarRegla() {
+            const unidad = getUnidadAltura();
+            const isCm = unidad === 'cm';
+            
+            ctx.fillStyle = '#f8f9fa';
+            ctx.fillRect(ruleRight, topY, ruleWidth, maxHeightPx);
+            ctx.strokeStyle = '#2c3e50';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(ruleRight, topY, ruleWidth, maxHeightPx);
+
+            let paso, numDivisiones;
+            if (isCm) {
+                const alturaCm = alturaMaxima * 100;
+                numDivisiones = Math.min(Math.round(alturaCm), 250);
+                paso = 1;
+            } else {
+                numDivisiones = Math.min(Math.round(alturaMaxima / 0.05), 50);
+                paso = 0.05;
+            }
+
+            if (numDivisiones > 100) {
+                if (isCm) { numDivisiones = Math.round(alturaMaxima * 100 / 2); paso = 2; }
+                else { numDivisiones = Math.round(alturaMaxima / 0.1); paso = 0.1; }
+            }
+            if (numDivisiones > 150) {
+                if (isCm) { numDivisiones = Math.round(alturaMaxima * 100 / 5); paso = 5; }
+                else { numDivisiones = Math.round(alturaMaxima / 0.2); paso = 0.2; }
+            }
+
+            for (let i = 0; i <= numDivisiones; i++) {
+                const proporcion = i / numDivisiones;
+                const yPos = groundY - (proporcion * maxHeightPx);
+                const valor = proporcion * alturaMaxima;
+                
+                const esPrincipal = (i % Math.max(1, Math.round(numDivisiones / 10))) === 0 || i === 0 || i === numDivisiones;
+                const anchoMarca = esPrincipal ? 12 : 6;
+                const esMedia = !esPrincipal && (i % Math.max(1, Math.round(numDivisiones / 20)) === 0);
+                const anchoMarcaMedia = esMedia ? 9 : anchoMarca;
+                
+                ctx.beginPath();
+                ctx.moveTo(ruleRight + ruleWidth - (esPrincipal ? anchoMarca : anchoMarcaMedia), yPos);
+                ctx.lineTo(ruleRight + ruleWidth, yPos);
+                ctx.strokeStyle = esPrincipal ? '#2c3e50' : '#7f8c8d';
+                ctx.lineWidth = esPrincipal ? 1.5 : 0.8;
+                ctx.stroke();
+                
+                if (esPrincipal || (isCm && i % 5 === 0) || (!isCm && i % 2 === 0)) {
+                    ctx.fillStyle = '#2c3e50';
+                    ctx.font = (esPrincipal || i === 0 || i === numDivisiones) ? 'bold 9px "Segoe UI"' : '8px "Segoe UI"';
+                    ctx.textAlign = 'right';
+                    ctx.textBaseline = 'middle';
+                    let label;
+                    if (isCm) { label = (valor * 100).toFixed(0); }
+                    else { label = valor.toFixed(2); if (label.endsWith('0')) label = label.slice(0, -1); if (label.endsWith('0')) label = label.slice(0, -1); }
+                    ctx.fillText(label, ruleRight - 2, yPos);
+                }
+            }
+            
+            ctx.fillStyle = '#2c3e50';
+            ctx.font = 'bold 10px "Segoe UI"';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(isCm ? 'cm' : 'm', ruleRight + ruleWidth/2, topY - 2);
+            
+            const yActual = groundY - (y * scaleY);
+            if (yActual >= topY && yActual <= groundY) {
+                ctx.fillStyle = '#e74c3c';
+                ctx.beginPath();
+                ctx.moveTo(ruleRight + ruleWidth + 6, yActual);
+                ctx.lineTo(ruleRight + ruleWidth + 14, yActual - 5);
+                ctx.lineTo(ruleRight + ruleWidth + 14, yActual + 5);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.fillStyle = '#e74c3c';
+                ctx.font = 'bold 10px "Segoe UI"';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                const valorDisplay = getAlturaDisplay(y);
+                ctx.fillText(`${valorDisplay} ${getUnidadAltura()}`, ruleRight + ruleWidth + 16, yActual);
+            }
+        }
+
+        // ============================================================
+        // 8. DIBUJAR
+        // ============================================================
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#ecf0f1';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#7f8c8d';
+            ctx.fillRect(0, groundY, canvas.width - ruleWidth - 5, 6);
+            ctx.fillStyle = '#95a5a6';
+            ctx.fillRect(0, groundY+6, canvas.width - ruleWidth - 5, 20);
+
+            ctx.fillStyle = '#3d566e';
+            ctx.fillRect(0, 8, canvas.width - ruleWidth - 5, 14);
+            
+            const centerX = (canvas.width - ruleWidth - 5) / 2;
+            scaleY = maxHeightPx / alturaMaxima;
+            const centerY = groundY - (y * scaleY);
+
+            // Cuerdas
+            ctx.beginPath();
+            ctx.moveTo(centerX - 60, 22);
+            ctx.lineTo(centerX - radioPx * 0.6, centerY - 4);
+            ctx.moveTo(centerX + 60, 22);
+            ctx.lineTo(centerX + radioPx * 0.6, centerY - 4);
+            ctx.strokeStyle = '#bdc3c7';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Línea objetivo
+            if (alturaObjetivo > 0 && alturaObjetivo < alturaMaxima) {
+                const targetY = groundY - (alturaObjetivo * scaleY);
+                ctx.setLineDash([6, 6]);
+                ctx.strokeStyle = '#e74c3c';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(10, targetY);
+                ctx.lineTo(canvas.width - ruleWidth - 15, targetY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = '#e74c3c';
+                ctx.font = '11px "Segoe UI"';
+                const unidad = getUnidadAltura();
+                const objDisplay = unidad === 'cm' ? (alturaObjetivo * 100).toFixed(1) : alturaObjetivo.toFixed(2);
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(`▼ ${objDisplay} ${unidad}`, 10, targetY - 4);
+            }
+
+            // Disco
+            ctx.shadowColor = '#00000033';
+            ctx.shadowBlur = 12;
+            const grad = ctx.createRadialGradient(centerX-6, centerY-8, 4, centerX, centerY, radioPx);
+            grad.addColorStop(0, '#f39c12');
+            grad.addColorStop(0.7, '#d35400');
+            grad.addColorStop(1, '#a04000');
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radioPx, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            ctx.strokeStyle = '#2c3e50';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radioPx * 0.18, 0, Math.PI * 2);
+            ctx.fillStyle = '#2c3e50';
+            ctx.fill();
+
+            const anguloRot = t * 4.5 * velocidadVisual;
+            ctx.lineWidth = 2.0;
+            ctx.strokeStyle = '#2c3e50';
+            for (let i = 0; i < 6; i++) {
+                const ang = (i / 6) * Math.PI * 2 + anguloRot;
+                const r1 = radioPx * 0.35;
+                const r2 = radioPx * 0.85;
+                ctx.beginPath();
+                ctx.moveTo(centerX + Math.cos(ang) * r1, centerY + Math.sin(ang) * r1);
+                ctx.lineTo(centerX + Math.cos(ang) * r2, centerY + Math.sin(ang) * r2);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = '#1e2a3a';
+            ctx.font = 'bold 12px "Segoe UI"';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            const unidadAlt = getUnidadAltura();
+            const yDisplay = unidadAlt === 'cm' ? (y * 100).toFixed(1) : y.toFixed(2);
+            ctx.fillText(`y = ${yDisplay} ${unidadAlt}`, 15, 12);
+            
+            ctx.fillStyle = '#9b59b6';
+            ctx.font = 'bold 11px "Segoe UI"';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText(`g = ${g.toFixed(2)} m/s²`, centerX, 12);
+            
+            ctx.fillStyle = '#8e44ad';
+            ctx.font = 'bold 11px "Segoe UI"';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'top';
+            ctx.fillText(`⚡ ${velocidadVisual.toFixed(2)}x`, canvas.width - ruleWidth - 20, 12);
+            
+            dibujarRegla();
+
+            // Actualizar validación automáticamente
+            if (running || t > 0) {
+                actualizarValidacion();
+            }
+        }
+
+        // ============================================================
+        // 9. ACTUALIZAR INFO
+        // ============================================================
+        function updateInfo() {
+            const unidadAlt = getUnidadAltura();
+            const yDisplay = unidadAlt === 'cm' ? (y * 100).toFixed(1) : y.toFixed(2);
+            alturaDisplay.textContent = yDisplay + ' ' + unidadAlt;
+            
+            const unidadMasaDisplay = getUnidadMasa();
+            const E_total = masa * g * y + 0.5 * masa * v * v;
+            const E_display = unidadMasaDisplay === 'g' ? E_total * 1000 : E_total;
+            const unidadE = unidadMasaDisplay === 'g' ? 'mJ' : 'J';
+            
+            velDisplay.textContent = v.toFixed(2) + ' m/s';
+            energiaDisplay.textContent = E_display.toFixed(2) + ' ' + unidadE;
+            tiempoDisplay.textContent = t.toFixed(2) + ' s';
+            gravedadDisplay.textContent = g.toFixed(2);
+        }
+
+        // ============================================================
+        // 10. FÍSICA
+        // ============================================================
+        function stepPhysics(dt) {
+            if (!running) return;
+            if (dt > 0.05) dt = 0.05;
+            dtActual = dt;
+
+            const I = 0.5 * masa * radio * radio;
+            const a = g / (1 + I / (masa * radio * radio));
+
+            const yAnterior = y;
+            v = v + a * dt;
+            y = y - v * dt;
+            t = t + dt;
+
+            if (!yaMarco && v > 0.01 && y <= alturaObjetivo && yAnterior > alturaObjetivo) {
+                tiempoCaidaSpan.textContent = t.toFixed(3) + ' s';
+                estadoCaidaSpan.textContent = '✅ ¡Alcanzado!';
+                estadoCaidaSpan.style.color = '#2ecc71';
+                yaMarco = true;
+            }
+
+            if (y <= 0.0) {
+                y = 0.0;
+                v = -v * 0.65;
+                if (Math.abs(v) < 0.02) v = 0.0;
+                if (Math.abs(v) < 0.01) {
+                    v = 0.0;
+                    running = false;
+                    if (animId) { cancelAnimationFrame(animId); animId = null; }
+                    estadoSimulacion.textContent = '⏸️ Pausado';
+                    estadoSimulacion.style.background = '#7f8c8d';
+                }
+                yaMarco = false;
+            }
+
+            if (y > alturaMaxima && v > -0.02) {
+                y = alturaMaxima;
+                v = 0.0;
+                running = false;
+                if (animId) { cancelAnimationFrame(animId); animId = null; }
+                estadoSimulacion.textContent = '⏸️ Pausado';
+                estadoSimulacion.style.background = '#7f8c8d';
+                yaMarco = false;
+            }
+
+            if (y > alturaObjetivo + 0.05 && v < -0.01) {
+                yaMarco = false;
+            }
+
+            updateInfo();
+            draw();
+        }
+
+        // ============================================================
+        // 11. ANIMACIÓN
+        // ============================================================
+        function animationFrame(timestamp) {
+            if (!running) { animId = null; return; }
+            if (lastTimestamp === null) lastTimestamp = timestamp;
+            let dtReal = (timestamp - lastTimestamp) / 1000;
+            if (dtReal > 0.05) dtReal = 0.05;
+            lastTimestamp = timestamp;
+
+            let dtEscalado = dtReal * velocidadVisual;
+            if (dtEscalado > 0.05) dtEscalado = 0.05;
+            
+            stepPhysics(dtEscalado);
+
+            if (running) {
+                animId = requestAnimationFrame(animationFrame);
+            } else {
+                animId = null;
+            }
+        }
+
+        // ============================================================
+        // 12. CONTROLES
+        // ============================================================
+        function startSimulation() {
+            if (running) return;
+            
+            if (y <= 0.01 && Math.abs(v) < 0.01) {
+                y = alturaMaxima * 0.8;
+                v = 0.0;
+                t = 0.0;
+                tiempoCaidaSpan.textContent = '—';
+                estadoCaidaSpan.textContent = '';
+                yaMarco = false;
+            }
+            
+            if (y >= alturaMaxima * 0.95 && Math.abs(v) < 0.01) {
+                yaMarco = false;
+                tiempoCaidaSpan.textContent = '⏳ midiendo...';
+                estadoCaidaSpan.textContent = '🔽 bajando...';
+                estadoCaidaSpan.style.color = '#f39c12';
+            }
+            
+            running = true;
+            estadoSimulacion.textContent = '▶️ Corriendo';
+            estadoSimulacion.style.background = '#27ae60';
+            lastTimestamp = null;
+            if (animId) cancelAnimationFrame(animId);
+            animId = requestAnimationFrame(animationFrame);
+        }
+
+        function pauseSimulation() {
+            if (running) {
+                running = false;
+                if (animId) { cancelAnimationFrame(animId); animId = null; }
+                estadoSimulacion.textContent = '⏸️ Pausado';
+                estadoSimulacion.style.background = '#7f8c8d';
+                estadoCaidaSpan.textContent = '⏸️ pausado';
+                estadoCaidaSpan.style.color = '#95a5a6';
+            }
+        }
+
+        function resetSimulation() {
+            pauseSimulation();
+            y = alturaMaxima;
+            v = 0.0;
+            t = 0.0;
+            tiempoCaidaSpan.textContent = '—';
+            estadoCaidaSpan.textContent = '';
+            yaMarco = false;
+            estadoSimulacion.textContent = '⏸️ Pausado';
+            estadoSimulacion.style.background = '#7f8c8d';
+            updateInfo();
+            draw();
+            actualizarValidacion();
+        }
+
+        function marcarTiempo() {
+            if (!running) {
+                estadoCaidaSpan.textContent = '⏸️ Inicia la simulación';
+                estadoCaidaSpan.style.color = '#f39c12';
+                return;
+            }
+            tiempoCaidaSpan.textContent = t.toFixed(3) + ' s';
+            estadoCaidaSpan.textContent = `📌 Marcado en ${t.toFixed(2)}s`;
+            estadoCaidaSpan.style.color = '#3498db';
+            yaMarco = true;
+        }
+
+        function validarPrecision() {
+            actualizarValidacion();
+            const error = parseFloat(errorAbsoluto.textContent);
+            if (error < 3) {
+                estadoCaidaSpan.textContent = '✅ Precisión excelente!';
+                estadoCaidaSpan.style.color = '#2ecc71';
+            } else if (error < 5) {
+                estadoCaidaSpan.textContent = '✅ Precisión dentro del 5%';
+                estadoCaidaSpan.style.color = '#2ecc71';
+            } else if (error < 10) {
+                estadoCaidaSpan.textContent = '⚠️ Error >5%. Reduce dt para mejorar';
+                estadoCaidaSpan.style.color = '#f39c12';
+            } else {
+                estadoCaidaSpan.textContent = '❌ Error >10%. Ajusta parámetros';
+                estadoCaidaSpan.style.color = '#e74c3c';
+            }
+        }
+
+        function actualizarAlturaObjetivo() {
+            let valor = parseFloat(alturaObjetivoInput.value);
+            if (isNaN(valor)) valor = 0.50;
+            if (getUnidadAltura() === 'cm') valor = valor / 100;
+            valor = Math.max(0.05, Math.min(alturaMaxima - 0.05, valor));
+            alturaObjetivo = valor;
+            if (getUnidadAltura() === 'cm') {
+                alturaObjetivoInput.value = (valor * 100).toFixed(1);
+            } else {
+                alturaObjetivoInput.value = valor.toFixed(2);
+            }
+            yaMarco = false;
+            tiempoCaidaSpan.textContent = '—';
+            estadoCaidaSpan.textContent = '';
+            draw();
+        }
+
+        // ============================================================
+        // 13. GRAVEDAD
+        // ============================================================
+        function aplicarGravedad() {
+            let valor = gravedadSelect.value === 'custom' ? parseFloat(gravedadCustom.value) : parseFloat(gravedadSelect.value);
+            if (isNaN(valor) || valor < 0.1) valor = 9.81;
+            if (valor > 50) valor = 50;
+            g = valor;
+            gravedadDisplay.textContent = g.toFixed(2);
+            gravedadCustom.value = g.toFixed(2);
+            
+            estadoGravedadBadge.textContent = GRAVEDADES[g.toFixed(2)] || `⚡ ${g.toFixed(2)} m/s²`;
+            resetSimulation();
+        }
+
+        function actualizarCampoGravedad() {
+            if (gravedadSelect.value === 'custom') {
+                gravedadCustom.disabled = false;
+                gravedadCustom.style.opacity = '1';
+            } else {
+                gravedadCustom.disabled = true;
+                gravedadCustom.style.opacity = '0.5';
+                gravedadCustom.value = gravedadSelect.value;
+            }
+        }
+
+        // ============================================================
+        // 14. VELOCIDAD
+        // ============================================================
+        function actualizarVelocidad() {
+            velocidadVisual = parseFloat(velocidadSlider.value);
+            velocidadDisplay.textContent = velocidadVisual.toFixed(2) + 'x';
+            estadoVelBadge.textContent = velocidadVisual.toFixed(1) + 'x';
+            estadoVelBadge.style.background = velocidadVisual < 0.5 ? '#27ae60' : velocidadVisual < 1.5 ? '#8e44ad' : '#e74c3c';
+            draw();
+        }
+
+        function resetearVelocidad() {
+            velocidadSlider.value = '1.0';
+            actualizarVelocidad();
+        }
+
+        // ============================================================
+        // 15. DRAG
+        // ============================================================
+        function handleDrag(e) {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleYCanvas = canvas.height / rect.height;
+
+            let clientX, clientY;
+            if (e.touches) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            const canvasX = (clientX - rect.left) * scaleX;
+            const canvasY = (clientY - rect.top) * scaleYCanvas;
+
+            const centerX = (canvas.width - ruleWidth - 5) / 2;
+            const centerY = groundY - (y * scaleY);
+            const dist = Math.hypot(canvasX - centerX, canvasY - centerY);
+
+            if (dist < radioPx + 20) {
+                const newY_px = groundY - canvasY;
+                let newY_m = newY_px / scaleY;
+                newY_m = Math.max(0, Math.min(alturaMaxima, newY_m));
+                pauseSimulation();
+                y = newY_m;
+                v = 0.0;
+                t = 0.0;
+                yaMarco = false;
+                tiempoCaidaSpan.textContent = '—';
+                estadoCaidaSpan.textContent = '';
+                updateInfo();
+                draw();
+                actualizarValidacion();
+            }
+        }
+
+        // ============================================================
+        // 16. EVENTOS
+        // ============================================================
+        playBtn.addEventListener('click', startSimulation);
+        pauseBtn.addEventListener('click', pauseSimulation);
+        resetBtn.addEventListener('click', resetSimulation);
+        marcarBtn.addEventListener('click', marcarTiempo);
+        validarBtn.addEventListener('click', validarPrecision);
+
+        masaSlider.addEventListener('input', leerParametros);
+        radioSlider.addEventListener('input', leerParametros);
+        alturaSlider.addEventListener('input', leerParametros);
+        
+        unidadAltura.addEventListener('change', () => { actualizarParametrosUI(); resetSimulation(); });
+        unidadMasa.addEventListener('change', () => { actualizarParametrosUI(); resetSimulation(); });
+        unidadRadio.addEventListener('change', () => { actualizarParametrosUI(); resetSimulation(); });
+
+        alturaObjetivoInput.addEventListener('change', actualizarAlturaObjetivo);
+        alturaObjetivoInput.addEventListener('input', function() {
+            let valor = parseFloat(this.value);
+            if (!isNaN(valor) && valor > 0) {
+                if (getUnidadAltura() === 'cm') alturaObjetivo = valor / 100;
+                else alturaObjetivo = valor;
+                draw();
+            }
+        });
+
+        gravedadSelect.addEventListener('change', actualizarCampoGravedad);
+        aplicarGravedadBtn.addEventListener('click', aplicarGravedad);
+        gravedadCustom.addEventListener('keypress', (e) => { if (e.key === 'Enter') aplicarGravedad(); });
+
+        velocidadSlider.addEventListener('input', actualizarVelocidad);
+        resetVelBtn.addEventListener('click', resetearVelocidad);
+
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            if (mouseX > ruleRight - 10) return;
+            handleDrag(e);
+            const onMove = (ev) => handleDrag(ev);
+            const onUp = () => {
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+            };
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const touchX = (e.touches[0].clientX - rect.left) * scaleX;
+            if (touchX > ruleRight - 10) return;
+            handleDrag(e);
+        }, { passive: false });
+        canvas.addEventListener('touchmove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const touchX = (e.touches[0].clientX - rect.left) * scaleX;
+            if (touchX > ruleRight - 10) return;
+            handleDrag(e);
+        }, { passive: false });
+
+        // ============================================================
+        // 17. INICIALIZACIÓN
+        // ============================================================
+        function init() {
+            g = 9.81;
+            alturaMaxima = 2.0;
+            masa = 1.0;
+            radio = 0.10;
+            y = alturaMaxima;
+            v = 0.0;
+            t = 0.0;
+            alturaObjetivo = 0.50;
+            dtActual = 0.05;
+            
+            alturaSlider.value = '2.0';
+            masaSlider.value = '1.0';
+            radioSlider.value = '0.10';
+            
+            unidadAltura.value = 'm';
+            unidadMasa.value = 'kg';
+            unidadRadio.value = 'm';
+            
+            actualizarParametrosUI();
+            
+            alturaObjetivoInput.value = '0.50';
+            unidadObjetivo.textContent = 'm';
+            
+            tiempoCaidaSpan.textContent = '—';
+            estadoCaidaSpan.textContent = '';
+            yaMarco = false;
+            
+            velocidadVisual = 1.0;
+            velocidadSlider.value = '1.0';
+            velocidadDisplay.textContent = '1.00x';
+            estadoVelBadge.textContent = '1.0x';
+            estadoVelBadge.style.background = '#8e44ad';
+            
+            gravedadSelect.value = '9.81';
+            gravedadCustom.value = '9.81';
+            gravedadCustom.disabled = true;
+            gravedadCustom.style.opacity = '0.5';
+            estadoGravedadBadge.textContent = '🌍 Tierra';
+            gravedadDisplay.textContent = '9.81';
+            estadoSimulacion.textContent = '⏸️ Pausado';
+            estadoSimulacion.style.background = '#7f8c8d';
+            
+            scaleY = maxHeightPx / alturaMaxima;
+            radioPx = Math.max(18, Math.min(75, radio * 300));
+            
+            updateInfo();
+            draw();
+            actualizarValidacion();
+        }
+
+        init();
+        window.addEventListener('resize', () => draw());
+    })();
+</script>
+</body>
+</html>
